@@ -1,7 +1,6 @@
 /*
 *
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,7 +22,7 @@ import (
 )
 
 // VisibleDevices represents the devices selected in a container image
-// through the NVIDIA_VISIBLE_DEVICES or other environment variables
+// through the IX_VISIBLE_DEVICES
 type VisibleDevices interface {
 	List() []string
 	Has(string) bool

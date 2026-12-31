@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +17,7 @@
 package runtime
 
 type rt struct {
+	logger       *Logger
 	modeOverride string
 }
 
@@ -34,6 +34,9 @@ func New(opts ...Option) Interface {
 	r := rt{}
 	for _, opt := range opts {
 		opt(&r)
+	}
+	if r.logger == nil {
+		r.logger = NewLogger()
 	}
 	return &r
 }

@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,20 +22,18 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 
-	log "github.com/sirupsen/logrus"
-
-	"gitee.com/deep-spark/go-ixml/pkg/ixml"
 	"gitee.com/deep-spark/ix-container-runtime/internal/config/image"
+	"gitee.com/deep-spark/ix-container-runtime/internal/logger"
 	"gitee.com/deep-spark/ix-container-runtime/internal/oci"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"golang.org/x/sys/unix"
 )
 
 var (
-	visibleDevicesEnvvar = "IX_VISIBLE_DEVICES"
-	deviceName           = "iluvatar"
-	devicePath           = "/dev"
+	deviceName = "iluvatar"
+	devicePath = "/dev"
 
 	wildcardDevice = "a"
 	blockDevice    = "b"
@@ -50,48 +47,52 @@ type graphicsModifier struct {
 	addDevice []specs.LinuxDevice
 }
 
-type IndexDevice struct {
-	specs.LinuxDevice
-	ixml.Device
-	Index uint
-}
-
 func (g graphicsModifier) Modify(spec *specs.Spec) error {
-	var tmpPtr *specs.LinuxDevice
-	if g.addDevice == nil {
+	if spec == nil || len(g.addDevice) == 0 {
 		return nil
 	}
-	if len(g.addDevice) == 0 {
-		return nil
+	if spec.Linux == nil {
+		spec.Linux = &specs.Linux{}
+	}
+	if spec.Linux.Resources == nil {
+		spec.Linux.Resources = &specs.LinuxResources{}
 	}
 
 	for _, d := range g.addDevice {
 		spec.Linux.Devices = append(spec.Linux.Devices, d)
-		tmpPtr = new(specs.LinuxDevice)
-		*tmpPtr = d
-		newDeviceCgroup := specs.LinuxDeviceCgroup{
+		dev := new(specs.LinuxDevice)
+		*dev = d
+		spec.Linux.Resources.Devices = append(spec.Linux.Resources.Devices, specs.LinuxDeviceCgroup{
 			Allow:  true,
-			Type:   tmpPtr.Type,
-			Major:  &tmpPtr.Major,
-			Minor:  &tmpPtr.Minor,
+			Type:   dev.Type,
+			Major:  &dev.Major,
+			Minor:  &dev.Minor,
 			Access: "rwm",
-		}
-		spec.Linux.Resources.Devices = append(spec.Linux.Resources.Devices, newDeviceCgroup)
+		})
 	}
 	return nil
 }
 
-func generate_dev_from_string(devmap map[uint]IndexDevice, val string) *specs.LinuxDevice {
+func generateDevFromStr(log logger.Interface, devmap map[uint]IndexDevice, val string) *specs.LinuxDevice {
 	var ret specs.LinuxDevice
-	i, err := strconv.Atoi(val)
-	if err != nil {
-		log.Printf("Can't transfer %v to int type", val)
-		return nil
+	var dev IndexDevice
+	var ok bool
+
+	indexValue := strings.TrimPrefix(val, "gpu")
+	if i, err := strconv.Atoi(indexValue); err == nil && i >= 0 {
+		dev, ok = devmap[uint(i)]
+	} else {
+		for _, candidate := range devmap {
+			if strings.EqualFold(candidate.UUID, val) {
+				dev = candidate
+				ok = true
+				break
+			}
+		}
 	}
 
-	dev, ok := devmap[uint(i)]
 	if !ok {
-		log.Printf("Wrong parameter: %v", val)
+		log.Warningf("Wrong parameter: %v", val)
 		return nil
 	}
 	ret = dev.LinuxDevice
@@ -100,13 +101,13 @@ func generate_dev_from_string(devmap map[uint]IndexDevice, val string) *specs.Li
 	return &ret
 }
 
-func getGPUDevice(devmap map[uint]IndexDevice, cudaImage image.CUDA) []specs.LinuxDevice {
+func getGPUDevice(log logger.Interface, devmap map[uint]IndexDevice, cudaImage image.CUDA) []specs.LinuxDevice {
 	var ret []specs.LinuxDevice
-	devices := cudaImage.DevicesFromEnvvars(visibleDevicesEnvvar)
-	if len(devices.List()) == 0 {
+	devices := cudaImage.VisibleDevices()
+	if len(devices) == 0 {
 		return nil
-	} else if len(devices.List()) == 1 {
-		val := devices.List()[0]
+	} else if len(devices) == 1 {
+		val := devices[0]
 		switch val {
 		case "all":
 			for _, dev := range devmap {
@@ -118,7 +119,7 @@ func getGPUDevice(devmap map[uint]IndexDevice, cudaImage image.CUDA) []specs.Lin
 		case "none":
 			return nil
 		default:
-			dev := generate_dev_from_string(devmap, val)
+			dev := generateDevFromStr(log, devmap, val)
 			if dev != nil {
 				ret = append(ret, *dev)
 				return ret
@@ -128,8 +129,8 @@ func getGPUDevice(devmap map[uint]IndexDevice, cudaImage image.CUDA) []specs.Lin
 		}
 	}
 
-	for _, v := range devices.List() {
-		dev := generate_dev_from_string(devmap, v)
+	for _, v := range devices {
+		dev := generateDevFromStr(log, devmap, v)
 		if dev != nil {
 			ret = append(ret, *dev)
 		}
@@ -137,72 +138,23 @@ func getGPUDevice(devmap map[uint]IndexDevice, cudaImage image.CUDA) []specs.Lin
 	return ret
 }
 
-// requiresGraphicsModifier determines whether a graphics modifier is required.
-func buildMap(librarypath string) map[uint]IndexDevice {
-	IndexMap := make(map[uint]IndexDevice)
-	var ret ixml.Return
-
-	devs := searchDevice()
-
-	if librarypath != "" {
-		ret = ixml.AbsInit(librarypath)
-	} else {
-		ret = ixml.Init()
-	}
-	if ret != ixml.SUCCESS {
-		log.Debugf("Unable to initialize IXML:%v\n", ret)
-		log.Debugf("librarypath:%v", librarypath)
-		return nil
-	}
-	count, ret := ixml.DeviceGetCount()
-	if ret != ixml.SUCCESS {
-		log.Debugf("failed to get count:%v\n", ret)
+func NewGraphicsModifier(log logger.Interface, img image.CUDA, devices map[uint]IndexDevice) oci.SpecModifier {
+	if len(devices) == 0 {
+		log.Debugf("No graphics modifier required")
 		return nil
 	}
 
-	log.Debugf("devicecount: %d\n", count)
-
-	for i := uint(0); i < count; i++ {
-		var device ixml.Device
-		ret = ixml.DeviceGetHandleByIndex(i, &device)
-
-		if ret != ixml.SUCCESS {
-			log.Fatalf("Unable to get device at index %d: %v", i, ret)
-		}
-
-		MinorID, ret := device.GetMinorNumber()
-		if ret != ixml.SUCCESS {
-			log.Fatalf("Unable to get id of device at index %v: %v", MinorID, ret)
-		}
-		IndexMap[i] = IndexDevice{
-			Index:       i,
-			LinuxDevice: devs[MinorID],
-			Device:      device,
-		}
+	allDevices := getGPUDevice(log, devices, img)
+	if len(allDevices) > 0 {
+		allDevices = append(allDevices, getCommonDevices(log)...)
 	}
 
-	return IndexMap
-}
-
-func NewGraphicsModifier(image image.CUDA) oci.SpecModifier {
-	devMap := buildMap(image.Cfg.LibraryPath)
-	if devMap == nil {
-		log.Printf("No graphics modifier required\n")
-		return nil
-	}
-
-	gpuDevices := getGPUDevice(devMap, image)
-	commonDevices := getCommonDevices()
-	allDevices := append(gpuDevices, commonDevices...)
-
-	ret := graphicsModifier{
+	return graphicsModifier{
 		addDevice: allDevices,
 	}
-
-	return ret
 }
 
-func getCommonDevices() []specs.LinuxDevice {
+func getCommonDevices(log logger.Interface) []specs.LinuxDevice {
 	var devices []specs.LinuxDevice
 
 	// necessary devices for driver 4.4.0
@@ -213,7 +165,7 @@ func getCommonDevices() []specs.LinuxDevice {
 	for _, path := range commonDevicePaths {
 		dev, err := getDeviceInfo(path)
 		if err != nil {
-			log.Warnf("Failed to get device %s: %v", path, err)
+			log.Warningf("Failed to get device %s: %v", path, err)
 			continue
 		}
 		devices = append(devices, dev)
@@ -223,11 +175,12 @@ func getCommonDevices() []specs.LinuxDevice {
 	return devices
 }
 
-func searchDevice() map[int]specs.LinuxDevice {
+func searchDevice(log logger.Interface) map[int]specs.LinuxDevice {
 	ret := make(map[int]specs.LinuxDevice)
 	libRegEx, e := regexp.Compile(deviceName + "[0-9]")
 	if e != nil {
-		log.Fatal(e)
+		log.Errorf("%v", e)
+		return nil
 	}
 	e = filepath.Walk(devicePath, func(path string, info os.FileInfo, err error) error {
 		if err == nil && libRegEx.MatchString(info.Name()) {
@@ -241,7 +194,7 @@ func searchDevice() map[int]specs.LinuxDevice {
 	})
 
 	if e != nil {
-		log.Printf("error for walk:%v\n", e)
+		log.Warningf("error for walk:%v\n", e)
 		return nil
 	}
 

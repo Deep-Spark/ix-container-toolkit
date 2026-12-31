@@ -1,5 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 # All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License"); you may
@@ -22,6 +22,8 @@ import (
 	"os"
 
 	"gitee.com/deep-spark/ix-container-runtime/cmd/ix-ctk/cdi"
+	"gitee.com/deep-spark/ix-container-runtime/cmd/ix-ctk/config"
+	"gitee.com/deep-spark/ix-container-runtime/cmd/ix-ctk/hook"
 	"gitee.com/deep-spark/ix-container-runtime/cmd/ix-ctk/runtime"
 	"github.com/urfave/cli/v2"
 )
@@ -34,6 +36,8 @@ func main() {
 		Commands: []*cli.Command{
 			runtime.NewCommand(),
 			cdi.NewCommand(),
+			hook.NewCommand(),
+			config.NewCommand(),
 		},
 	}
 

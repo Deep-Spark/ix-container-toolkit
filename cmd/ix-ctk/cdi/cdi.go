@@ -1,5 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 # All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License"); you may
@@ -19,6 +19,8 @@ package cdi
 
 import (
 	"gitee.com/deep-spark/ix-container-runtime/cmd/ix-ctk/cdi/generate"
+	"gitee.com/deep-spark/ix-container-runtime/cmd/ix-ctk/cdi/list"
+	"gitee.com/deep-spark/ix-container-runtime/cmd/ix-ctk/cdi/transform"
 	"github.com/urfave/cli/v2"
 )
 
@@ -40,6 +42,8 @@ func (m command) build() *cli.Command {
 
 	hook.Subcommands = []*cli.Command{
 		generate.NewCommand(),
+		list.NewCommand(),
+		transform.NewCommand(),
 	}
 
 	return &hook
