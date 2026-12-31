@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,38 +16,60 @@
 
 package ixcdi
 
-type wrapper struct {
-	Interface
+import (
+	"fmt"
 
-	vendor string
-	class  string
-}
+	"gitee.com/deep-spark/ix-container-runtime/internal/discover"
+	"gitee.com/deep-spark/ix-container-runtime/internal/logger"
+)
 
 type ixcdilib struct {
-	libraryPath  string
-	deviceNamers DeviceNamers
-
-	vendor string
-	class  string
+	logger                       logger.Interface
+	libraryPath                  string
+	driverRoot                   string
+	devRoot                      string
+	deviceNamers                 DeviceNamers
+	vendor                       string
+	class                        string
+	supportedDriverCapabilities  string
+	hookCreator                  discover.HookCreator
 }
 
 // New creates a new ixcdi library
 func New(opts ...Option) (Interface, error) {
-	l := &ixcdilib{}
-	for _, opt := range opts {
-		opt(l)
-	}
-	if len(l.deviceNamers) == 0 {
-		indexNamer, _ := NewDeviceNamer(DeviceNameStrategyIndex)
-		l.deviceNamers = []DeviceNamer{indexNamer}
+	o := populateOptions(opts...)
+
+	l := &ixcdilib{
+		logger:                      mustLogger(o.logger),
+		libraryPath:                 o.libraryPath,
+		driverRoot:                  o.driverRoot,
+		devRoot:                     o.devRoot,
+		deviceNamers:                o.deviceNamers,
+		vendor:                      o.vendor,
+		class:                       o.class,
+		supportedDriverCapabilities: o.supportedDriverCapabilities,
+		hookCreator: discover.NewHookCreator(
+			discover.WithIxCDIHookPath(o.ixCDIHookPath),
+			discover.WithLdconfigPath(o.ldconfigPath),
+			discover.WithDisabledHooks(o.disabledHooks...),
+			discover.WithEnabledHooks(o.enabledHooks...),
+		),
 	}
 
-	var lib Interface = (*ixmllib)(l)
-
-	w := wrapper{
-		Interface: lib,
-		vendor:    l.vendor,
-		class:     l.class,
+	var factory deviceSpecGeneratorFactory
+	switch o.mode {
+	case ModeManagement:
+		factory = (*managementlib)(l)
+	case ModeIxml:
+		factory = (*ixmllib)(l)
+	default:
+		return nil, fmt.Errorf("unknown mode %q", o.mode)
 	}
-	return &w, nil
+
+	return &wrapper{
+		factory:             factory,
+		vendor:              l.vendor,
+		class:               l.class,
+		mergedDeviceOptions: o.mergedDeviceOptions,
+	}, nil
 }

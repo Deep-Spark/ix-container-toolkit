@@ -1,5 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 # All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License"); you may
@@ -20,17 +20,13 @@ package main
 import (
 	"os"
 
-	log "github.com/sirupsen/logrus"
-
 	"gitee.com/deep-spark/ix-container-runtime/internal/runtime"
 )
 
 func main() {
 	r := runtime.New()
-
 	err := r.Run(os.Args)
 	if err != nil {
-		log.Printf("err:%v\n", err)
 		os.Exit(1)
 	}
 }

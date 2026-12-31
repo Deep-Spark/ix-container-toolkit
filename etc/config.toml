@@ -1,0 +1,16 @@
+driver-root = "/usr/local/corex"
+ldconfig = "@/sbin/ldconfig"
+supported-driver-capabilities = "utility,compute,imex"
+
+[ix-container-runtime]
+#debug = "/var/log/ix-container-runtime/ix-container-runtime.log"
+log-level = "info"
+mode = "legacy"
+runtimes = ["docker-runc", "runc", "crun"]
+
+[ix-container-runtime.modes]
+
+[ix-container-runtime.modes.cdi]
+annotation-prefixes = ["cdi.k8s.io/"]
+default-kind = "iluvatar.com/gpu"
+spec-dirs = ["/etc/cdi", "/var/run/cdi"]

@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,19 +20,20 @@ import (
 	"fmt"
 	"strings"
 
-	log "github.com/sirupsen/logrus"
-
+	"gitee.com/deep-spark/ix-container-runtime/internal/logger"
 	"github.com/opencontainers/runtime-spec/specs-go"
 )
 
 type memorySpec struct {
+	logger logger.Interface
 	*specs.Spec
 }
 
 // NewMemorySpec creates a Spec instance from the specified OCI spec
-func NewMemorySpec(spec *specs.Spec) Spec {
+func NewMemorySpec(log logger.Interface, spec *specs.Spec) Spec {
 	s := memorySpec{
-		Spec: spec,
+		logger: log,
+		Spec:   spec,
 	}
 
 	return &s
@@ -41,7 +41,7 @@ func NewMemorySpec(spec *specs.Spec) Spec {
 
 // Load is a no-op for the memorySpec spec
 func (s *memorySpec) Load() (*specs.Spec, error) {
-	log.Printf("call Load: %v\n", s.Spec)
+	s.logger.Debugf("call Load: %v\n", s.Spec)
 	return s.Spec, nil
 }
 
