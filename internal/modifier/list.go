@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +17,11 @@
 package modifier
 
 import (
+	"fmt"
+
+	"gitee.com/deep-spark/ix-container-runtime/internal/config"
+	"gitee.com/deep-spark/ix-container-runtime/internal/config/image"
+	"gitee.com/deep-spark/ix-container-runtime/internal/logger"
 	"gitee.com/deep-spark/ix-container-runtime/internal/oci"
 	"github.com/opencontainers/runtime-spec/specs-go"
 )
@@ -39,6 +43,33 @@ func Merge(modifiers ...oci.SpecModifier) oci.SpecModifier {
 
 	return list{
 		modifiers: filteredModifiers,
+	}
+}
+
+// NewModifiers constructs OCI spec modifiers based on the configured runtime mode.
+func NewModifiers(log logger.Interface, img image.CUDA, cfg *config.Config, rootfs string) (oci.SpecModifier, error) {
+	mode := "legacy"
+	if cfg != nil && cfg.IXContainerRuntimeConfig.Mode != "" {
+		mode = cfg.IXContainerRuntimeConfig.Mode
+	}
+
+	switch mode {
+	case "cdi":
+		return newCDIModifier(log, cfg, img, false)
+	case "jit-cdi":
+		return newCDIModifier(log, cfg, img, true)
+	case "legacy", "":
+		host := queryHostIXML(log, libraryPathFrom(cfg))
+		driver, err := NewDriverMountModifier(log, img, cfg, rootfs, host)
+		if err != nil {
+			return nil, err
+		}
+		return Merge(
+			NewGraphicsModifier(log, img, host.devices),
+			driver,
+		), nil
+	default:
+		return nil, fmt.Errorf("invalid ix-container-runtime.mode %q", mode)
 	}
 }
 

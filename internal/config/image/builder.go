@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,14 +25,21 @@ import (
 )
 
 type builder struct {
-	env    map[string]string
-	mounts []specs.Mount
-	Cfg    *config.Config
+	env                            map[string]string
+	mounts                         []specs.Mount
+	annotations                    map[string]string
+	annotationPrefixes             []string
+	Cfg                            *config.Config
+	isPrivileged                   bool
+	acceptDeviceListAsVolumeMounts bool
+	acceptEnvvarUnprivileged       bool
 }
 
 // New creates a new CUDA image from the input options.
 func New(opt ...Option) (CUDA, error) {
-	b := &builder{}
+	b := &builder{
+		acceptEnvvarUnprivileged: true,
+	}
 	for _, o := range opt {
 		if err := o(b); err != nil {
 			return CUDA{}, err
@@ -49,9 +55,14 @@ func New(opt ...Option) (CUDA, error) {
 // build creates a CUDA image from the builder.
 func (b builder) build() (CUDA, error) {
 	c := CUDA{
-		env:    b.env,
-		mounts: b.mounts,
-		Cfg:    b.Cfg,
+		env:                            b.env,
+		mounts:                         b.mounts,
+		annotations:                    b.annotations,
+		annotationPrefixes:             b.annotationPrefixes,
+		Cfg:                            b.Cfg,
+		isPrivileged:                   b.isPrivileged,
+		acceptDeviceListAsVolumeMounts: b.acceptDeviceListAsVolumeMounts,
+		acceptEnvvarUnprivileged:       b.acceptEnvvarUnprivileged,
 	}
 	return c, nil
 }
@@ -93,6 +104,41 @@ func WithMounts(mounts []specs.Mount) Option {
 func WithConfig(cfg *config.Config) Option {
 	return func(b *builder) error {
 		b.Cfg = cfg
+		return nil
+	}
+}
+
+func WithAnnotations(annotations map[string]string) Option {
+	return func(b *builder) error {
+		b.annotations = annotations
+		return nil
+	}
+}
+
+func WithAnnotationsPrefixes(prefixes []string) Option {
+	return func(b *builder) error {
+		b.annotationPrefixes = prefixes
+		return nil
+	}
+}
+
+func WithPrivileged(isPrivileged bool) Option {
+	return func(b *builder) error {
+		b.isPrivileged = isPrivileged
+		return nil
+	}
+}
+
+func WithAcceptDeviceListAsVolumeMounts(acceptDeviceListAsVolumeMounts bool) Option {
+	return func(b *builder) error {
+		b.acceptDeviceListAsVolumeMounts = acceptDeviceListAsVolumeMounts
+		return nil
+	}
+}
+
+func WithAcceptEnvvarUnprivileged(acceptEnvvarUnprivileged bool) Option {
+	return func(b *builder) error {
+		b.acceptEnvvarUnprivileged = acceptEnvvarUnprivileged
 		return nil
 	}
 }

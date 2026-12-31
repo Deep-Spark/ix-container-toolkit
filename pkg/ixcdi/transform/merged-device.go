@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,7 +19,7 @@ package transform
 import (
 	"fmt"
 
-	"gitee.com/deep-spark/ix-container-runtime/pkg/ixcdi/edits"
+	"gitee.com/deep-spark/ix-container-runtime/internal/edits"
 
 	"tags.cncf.io/container-device-interface/pkg/cdi"
 	"tags.cncf.io/container-device-interface/pkg/parser"

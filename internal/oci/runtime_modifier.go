@@ -1,6 +1,5 @@
 /**
-# Copyright (c) 2024, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
-# Copyright (c) NVIDIA CORPORATION.  All rights reserved.
+# Copyright (c) 2026, Shanghai Iluvatar CoreX Semiconductor Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,21 +19,23 @@ package oci
 import (
 	"fmt"
 
-	log "github.com/sirupsen/logrus"
+	"gitee.com/deep-spark/ix-container-runtime/internal/logger"
 )
 
 type modifyingRuntimeWrapper struct {
+	logger   logger.Interface
 	runtime  Runtime
 	ociSpec  Spec
 	modifier SpecModifier
 }
 
-func NewModifyingRuntimeWrapper(runtime Runtime, spec Spec, modifier SpecModifier) Runtime {
+func NewModifyingRuntimeWrapper(log logger.Interface, runtime Runtime, spec Spec, modifier SpecModifier) Runtime {
 	if modifier == nil {
 		return runtime
 	}
 
 	rt := modifyingRuntimeWrapper{
+		logger:   log,
 		runtime:  runtime,
 		ociSpec:  spec,
 		modifier: modifier,
@@ -48,9 +49,9 @@ func (r *modifyingRuntimeWrapper) Exec(args []string) error {
 		if err != nil {
 			return fmt.Errorf("could not apply required modification to OCI specification: %v", err)
 		}
-		log.Debug("OCI specification processed successfully")
+		r.logger.Debugf("OCI specification processed successfully")
 	} else {
-		log.Debug("Skipping OCI specification modification for non-create command")
+		r.logger.Debugf("Skipping OCI specification modification for non-create command")
 	}
 
 	return r.runtime.Exec(args)

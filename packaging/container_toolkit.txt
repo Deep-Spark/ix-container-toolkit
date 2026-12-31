@@ -1,0 +1,9 @@
+Ix Container Toolkit Installer.
+Usage: [OPTIONS] ...
+
+Options:
+  --install
+     Install Ix Container Toolkit (on by default)
+
+  --uninstall
+     Uninstall Ix Container Toolkit from system (off by default)
